@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A permission allowlist for headless Claude Code runs</title>
+<meta name="description" content="How to run claude -p unattended with an explicit tool allowlist instead of bypassing permissions, with a working settings file and the limits of the approach.">
+<link rel="canonical" href="https://cronowl.github.io/guides/claude-code-headless-permission-allowlist/">
+<meta property="og:title" content="A permission allowlist for headless Claude Code runs">
+<meta property="og:description" content="How to run claude -p unattended with an explicit tool allowlist instead of bypassing permissions, with a working settings file and the limits of the approach.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/">Cronowl</a>
+    <nav aria-label="Main">
+      <a href="/#kit">The kit</a>
+      <a href="/guides/">Guides</a>
+      <a href="/about/">About</a>
+    </nav>
+  </div>
+</header>
+<main>
+<div class="wrap prose page">
+<p class="meta">2026-11-29</p>
+<h1 id="a-permission-allowlist-for-headless-claude-code-runs">A permission allowlist for headless Claude Code runs</h1>
+<p>When <code>claude -p</code> runs in CI, nobody can answer a permission prompt. The quick fix is to bypass permissions. This guide shows the alternative: list what the run may do, and have everything else denied automatically.</p>
+<h2 id="the-two-flags-that-matter">The two flags that matter</h2>
+<pre><code class="language-bash">claude -p &quot;$PROMPT&quot; \
+  --permission-mode dontAsk \
+  --permission-prompts none \
+  --settings ci/agent-settings.json \
+  --output-format json</code></pre>
+<ul><li><code>--permission-mode dontAsk</code> denies any tool call that an allow rule does not cover.</li><li><code>--permission-prompts none</code> means that anything that would still prompt is denied, because nobody is there to answer.</li><li><code>--settings</code> loads the rules from a file you keep in the repository.</li></ul>
+<h2 id="a-settings-file-to-start-from">A settings file to start from</h2>
+<pre><code class="language-json">{
+  &quot;permissions&quot;: {
+    &quot;allow&quot;: [
+      &quot;Read&quot;,
+      &quot;Glob&quot;,
+      &quot;Grep&quot;,
+      &quot;Edit&quot;,
+      &quot;Write&quot;,
+      &quot;Bash(npm test)&quot;,
+      &quot;Bash(npm run build)&quot;
+    ],
+    &quot;deny&quot;: [
+      &quot;Edit(.github/**)&quot;,
+      &quot;Edit(ci/**)&quot;,
+      &quot;Read(.env)&quot;,
+      &quot;Read(.env.*)&quot;,
+      &quot;Bash(git *)&quot;,
+      &quot;Bash(curl *)&quot;
+    ]
+  }
+}</code></pre>
+<p>Three things about this file are deliberate.</p>
+<p><strong>The agent cannot run git.</strong> A wrapper script commits after it has inspected the changes. An agent that can commit and push can also publish a mistake before anything checks it.</p>
+<p><strong>The agent cannot edit its own rules.</strong> The settings file lives in <code>ci/</code>, and <code>ci/</code> is denied. Workflows are denied for the same reason.</p>
+<p><strong>Bash rules name whole commands.</strong> <code>Bash(npm test)</code> allows exactly that command. A rule with a wildcard, such as <code>Bash(npm run *)</code>, allows every script in <code>package.json</code>, including ones the agent could add.</p>
+<h2 id="how-rules-are-evaluated">How rules are evaluated</h2>
+<p>Deny rules are checked first, then allow rules. For a compound command such as <code>npm test &amp;&amp; git push</code>, every part must match an allow rule, and a deny rule on any part blocks the whole command.</p>
+<h2 id="what-an-allowlist-does-not-do">What an allowlist does not do</h2>
+<p>Bash rules match the text of a command. They are not a sandbox. If you allow <code>Bash(npm test)</code> and the agent may edit <code>package.json</code>, it controls what <code>npm test</code> runs.</p>
+<p>So treat the allowlist as the first of two layers. The second is a check after the run, outside the agent's control:</p>
+<ol><li>List the files the run changed.</li><li>Discard the run if any of them is a protected path.</li><li>Scan the changed files for secret patterns.</li><li>Run your build or tests yourself.</li><li>Commit only if all of that passes.</li></ol>
+<h2 id="check-what-was-denied">Check what was denied</h2>
+<p>The JSON output of a headless run reports its turns and estimated cost. During the first few runs, read the transcript for denied tool calls. A denial usually means that the prompt asks for something the allowlist forbids, and the fix is to change one of the two so they agree.</p>
+<h2 id="not-verified-here">Not verified here</h2>
+<p>The flags and rule syntax above were checked against Claude Code 2.1. Flag names have changed between versions, so run <code>claude --help</code> on the version your CI installs.</p>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="disclosure">Cronowl is an independent project. It is not affiliated with or endorsed by Anthropic or GitHub.</p>
+    <p class="fine">&copy; 2026 Cronowl. Support: <a href="mailto:cronowllabs@gmail.com">cronowllabs@gmail.com</a></p>
+  </div>
+</footer>
+</body>
+</html>
