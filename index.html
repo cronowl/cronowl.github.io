@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unattended Agent Kit: scheduled Claude Code runs with guardrails</title>
+<meta name="description" content="Guardrail scripts and GitHub Actions workflows for running Claude Code on a schedule, with a kill switch, a budget gate, protected paths and a cost ledger.">
+<link rel="canonical" href="https://cronowl.github.io/">
+<meta property="og:title" content="Unattended Agent Kit: scheduled Claude Code runs with guardrails">
+<meta property="og:description" content="Guardrail scripts and GitHub Actions workflows for running Claude Code on a schedule, with a kill switch, a budget gate, protected paths and a cost ledger.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="/">Cronowl</a>
+    <nav aria-label="Main">
+      <a href="/#kit">The kit</a>
+      <a href="/guides/">Guides</a>
+      <a href="/about/">About</a>
+    </nav>
+  </div>
+</header>
+<main>
+<section class="hero">
+  <div class="wrap">
+    <p class="eyebrow">In development</p>
+    <h1>Unattended Agent Kit</h1>
+    <p class="lede">Run Claude Code on a schedule in GitHub Actions without babysitting it: guardrail scripts, a kill switch, a budget gate, a cost ledger and six ready-to-use agent workflows.</p>
+    <div class="cta-row"><span class="note">In development. Checkout and the free edition are not live yet.</span></div>
+    <pre class="terminal" aria-label="Example run log"><code>$ node guardrails/run.mjs
+preflight  kill switch off, 0 of 1 runs today, month estimate $41 of $150
+agent      task: "Fix flaky retry test in api/client" (38 turns)
+postflight 3 files changed, no protected paths, no secrets, build ok
+ledger     2026-11-29, token_estimate, 1.87
+commit     run 20261129-0907: fix flaky retry test</code></pre>
+  </div>
+</section>
+<section id="kit" class="body">
+  <div class="wrap prose">
+<h2 id="the-problem-with-a-cron-job-that-can-write-code">The problem with a cron job that can write code</h2>
+<p>Putting <code>claude -p</code> behind a <code>schedule:</code> trigger takes ten minutes. Trusting it takes longer. An unattended agent can edit its own workflow file, commit a token it found in a log, run every hour until your usage limit is gone, or leave the repository half-changed when a build breaks. Nobody is there to notice.</p>
+<p>The kit puts a small runner around each agent run. The runner decides whether a run may start and whether its changes may stay. The agent only does the work in between.</p>
+<h2 id="what-the-runner-checks">What the runner checks</h2>
+<div class="table-scroll"><table><thead><tr><th>Stage</th><th>Check</th><th>If it fails</th></tr></thead><tbody><tr><td>Before</td><td>Kill switch in one JSON file</td><td>No run starts</td></tr><tr><td>Before</td><td>Runs today and the month's estimated spend</td><td>No run starts</td></tr><tr><td>Before</td><td>Three failed runs in a row</td><td>The kill switch turns itself on</td></tr><tr><td>After</td><td>Protected paths such as workflows and the runner itself</td><td>Every change from the run is discarded</td></tr><tr><td>After</td><td>Secret patterns in changed files</td><td>Every change from the run is discarded</td></tr><tr><td>After</td><td>Your build or test command</td><td>Every change from the run is discarded</td></tr><tr><td>After</td><td>Number of files changed</td><td>Every change from the run is discarded</td></tr></tbody></table></div>
+<p>The agent never runs <code>git</code>. The runner commits what survives and writes one ledger row per run, so you can see what each night cost.</p>
+<h2 id="what-version-1-will-include">What version 1 will include</h2>
+<p>The kit is in development. This list is the plan for the first release and will be replaced by the actual contents when it ships.</p>
+<ul><li>The runner, with every check in the table above, in plain Node with no dependencies.</li><li>A permission allowlist for headless runs, so you do not need to bypass permissions.</li><li>Six workflows, each with its prompt and allowlist: backlog worker, dependency update triage, documentation drift check, flaky test hunter, release notes drafter and issue triage.</li><li>A setup guide for subscription and API key authentication, and a guide to what can still go wrong.</li></ul>
+  </div>
+</section>
+
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <p class="disclosure">Cronowl is an independent project. It is not affiliated with or endorsed by Anthropic or GitHub.</p>
+    <p class="fine">&copy; 2026 Cronowl. Support: <a href="mailto:cronowllabs@gmail.com">cronowllabs@gmail.com</a></p>
+  </div>
+</footer>
+</body>
+</html>
