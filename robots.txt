@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://cronowl.github.io/sitemap.xml
